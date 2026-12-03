@@ -180,6 +180,10 @@ public class ExamFetcher {
         return index >= 0 && index < cells.size() ? cells.get(index).text().trim() : "";
     }
 
+    private static final Pattern ROOM_PATTERN = Pattern.compile(
+            "\\b(?:room|venue)\\s*(?:number|no\\.?|#)?\\s*[:\\-.]*\\s*([A-Za-z0-9][A-Za-z0-9/\\-]*)",
+            Pattern.CASE_INSENSITIVE);
+
     private static String findRoom(Elements cells) {
         for (Element cell : cells) {
             String text = cell.text().trim();
@@ -187,8 +191,8 @@ public class ExamFetcher {
             if (dataTitle.startsWith("room") || dataTitle.startsWith("venue")) {
                 return text;
             }
-            Matcher matcher = Pattern.compile("(?:room|venue)\\s*(?:number|no\\.?)?\\s*:\\s*([^|,;]+)", Pattern.CASE_INSENSITIVE)
-                    .matcher(text);
+            // Matches "Room No -518", "Room No: 518", "Room Number 12A", "Venue: Lab 3".
+            Matcher matcher = ROOM_PATTERN.matcher(text);
             if (matcher.find()) {
                 return matcher.group(1).trim();
             }
