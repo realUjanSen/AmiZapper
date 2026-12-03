@@ -88,7 +88,7 @@ public class MainActivity extends AppCompatActivity {
         examFetcher.fetch(new ExamFetcher.FetchCallback() {
             @Override
             public void onSuccess(List<ExamData> exams) {
-                ExamStorage.save(MainActivity.this, exams);
+                ExamStorage.save(MainActivity.this, ExamStorage.merge(ExamStorage.load(MainActivity.this), exams));
             }
 
             @Override

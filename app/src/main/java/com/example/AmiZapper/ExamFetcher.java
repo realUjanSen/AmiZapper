@@ -125,14 +125,6 @@ public class ExamFetcher {
             int timeIndex = findColumn(headers, "exam time", "time");
             int roomIndex = findColumn(headers, "room", "room no", "room number", "venue");
 
-            // The current Amizone response uses this stable order even when labels vary.
-            if (codeIndex < 0 && titleIndex < 0 && dateIndex < 0 && timeIndex < 0) {
-                codeIndex = 0;
-                titleIndex = 1;
-                dateIndex = 2;
-                timeIndex = 3;
-            }
-
             for (int rowIndex = 1; rowIndex < rows.size(); rowIndex++) {
                 Elements cells = rows.get(rowIndex).select("td, th");
                 if (cells.isEmpty()) continue;
@@ -141,6 +133,7 @@ public class ExamFetcher {
                 String date = cell(cells, dateIndex);
                 String time = cell(cells, timeIndex);
                 String room = roomIndex >= 0 ? cell(cells, roomIndex) : findRoom(cells);
+
                 if (code.isEmpty() && title.isEmpty()) continue;
                 exams.add(new ExamData(code, title, date, time, room.isEmpty() ? "Not announced" : room));
             }
