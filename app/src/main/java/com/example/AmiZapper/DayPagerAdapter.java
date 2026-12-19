@@ -234,7 +234,17 @@ public class DayPagerAdapter extends RecyclerView.Adapter<DayPagerAdapter.DayVie
             emptyState.setVisibility(View.GONE);
             classesContainer.setVisibility(View.VISIBLE);
 
+            // Exams are shown as cards above the day's classes and don't take a period slot
+            List<TimetableClass> regular = new ArrayList<>();
             for (TimetableClass cls : classes) {
+                if (cls.isExam()) {
+                    addExamView(cls);
+                } else {
+                    regular.add(cls);
+                }
+            }
+
+            for (TimetableClass cls : regular) {
                 if (cls.isHoliday()) {
                     addHolidayView(cls);
                     stopTimeUpdates();
@@ -245,7 +255,7 @@ public class DayPagerAdapter extends RecyclerView.Adapter<DayPagerAdapter.DayVie
             // Create a map of period number to class
             // When duplicates exist, prefer the one with a specific attendance color (not default blue)
             Map<Integer, TimetableClass> classByPeriod = new HashMap<>();
-            for (TimetableClass cls : classes) {
+            for (TimetableClass cls : regular) {
                 int period = PeriodSlots.findPeriodNumber(cls.getStartTime());
                 if (period > 0) {
                     TimetableClass existing = classByPeriod.get(period);
@@ -266,7 +276,7 @@ public class DayPagerAdapter extends RecyclerView.Adapter<DayPagerAdapter.DayVie
             }
 
             // Find the last period with a class
-            int lastPeriod = PeriodSlots.getLastScheduledPeriod(classes);
+            int lastPeriod = PeriodSlots.getLastScheduledPeriod(regular);
 
             // Display periods up to the last scheduled one
             for (PeriodSlots.PeriodSlot slot : PeriodSlots.getAllSlots()) {
@@ -296,6 +306,47 @@ public class DayPagerAdapter extends RecyclerView.Adapter<DayPagerAdapter.DayVie
 
             // Start time indicator updates
             startTimeUpdates();
+        }
+
+        private void addExamView(TimetableClass exam) {
+            float density = itemView.getResources().getDisplayMetrics().density;
+            int pad = (int) (16 * density);
+
+            LinearLayout card = new LinearLayout(itemView.getContext());
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(pad, pad, pad, pad);
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(Color.parseColor("#1E40AF"));
+            background.setCornerRadius(18 * density);
+            card.setBackground(background);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMargins(0, 0, 0, (int) (12 * density));
+            card.setLayoutParams(params);
+
+            TextView label = new TextView(itemView.getContext());
+            label.setText("EXAM");
+            label.setTextColor(Color.WHITE);
+            label.setTextSize(12);
+            label.setTypeface(null, Typeface.BOLD);
+            card.addView(label);
+
+            TextView title = new TextView(itemView.getContext());
+            title.setText(exam.getSubjectName() + " (" + exam.getCourseCode() + ")");
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(18);
+            title.setTypeface(null, Typeface.BOLD);
+            title.setPadding(0, 4, 0, 0);
+            card.addView(title);
+
+            TextView details = new TextView(itemView.getContext());
+            details.setText(exam.getTime() + "  •  Room: " + exam.getLocation());
+            details.setTextColor(Color.WHITE);
+            details.setTextSize(14);
+            details.setPadding(0, 4, 0, 0);
+            card.addView(details);
+
+            classesContainer.addView(card);
         }
 
         private void addHolidayView(TimetableClass holiday) {

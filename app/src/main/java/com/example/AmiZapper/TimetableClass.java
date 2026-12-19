@@ -18,6 +18,7 @@ public class TimetableClass implements Serializable {
     private String date; // Actual date in yyyy-MM-dd format
     private boolean cancelled; // Whether this class was cancelled by the institution
     private boolean holiday;
+    private boolean exam;
     private String eventTheme;
 
     public TimetableClass(String time, String courseCode, String subjectName, String teacher, String location, String dayOfWeek) {
@@ -58,6 +59,14 @@ public class TimetableClass implements Serializable {
 
     public boolean isHoliday() {
         return holiday;
+    }
+
+    public boolean isExam() {
+        return exam;
+    }
+
+    public void setExam(boolean exam) {
+        this.exam = exam;
     }
 
     public void setHoliday(String eventTheme) {

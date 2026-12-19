@@ -47,6 +47,7 @@ public class MainActivity extends AppCompatActivity {
     private DayPagerAdapter pagerAdapter;
 
     private Map<String, List<TimetableClass>> timetableByDay;
+    private List<TimetableClass> currentClasses;
     private final String[] fullDays = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
 
     // Week navigation
@@ -89,6 +90,12 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onSuccess(List<ExamData> exams) {
                 ExamStorage.save(MainActivity.this, ExamStorage.merge(ExamStorage.load(MainActivity.this), exams));
+                runOnUiThread(() -> {
+                    if (currentClasses != null) {
+                        processTimetable(currentClasses);
+                        pagerAdapter.setTimetableData(timetableByDay);
+                    }
+                });
             }
 
             @Override
@@ -378,6 +385,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void processTimetable(List<TimetableClass> classes) {
+        currentClasses = classes;
         timetableByDay = new HashMap<>();
 
         for (String day : fullDays) {
@@ -408,6 +416,46 @@ public class MainActivity extends AppCompatActivity {
                 }
                 // Classes without dates are ignored (stale legacy cache entries)
             }
+        }
+
+        // Add exams from the saved exam list (cached or from the latest session fetch)
+        for (ExamData exam : ExamStorage.load(this)) {
+            String isoDate = toIsoDate(exam.getExamDate());
+            if (isoDate == null || isoDate.compareTo(startDateStr) < 0 || isoDate.compareTo(endDateStr) > 0) {
+                continue;
+            }
+            String dayName = dayNameFor(isoDate);
+            List<TimetableClass> dayClasses = timetableByDay.get(dayName);
+            if (dayClasses == null) {
+                continue;
+            }
+            TimetableClass examClass = new TimetableClass(
+                    exam.getExamTime(), exam.getCourseCode(), exam.getCourseTitle(), "",
+                    exam.getRoom(), dayName, "#1E40AF", isoDate);
+            examClass.setExam(true);
+            dayClasses.add(examClass);
+        }
+    }
+
+    // "03/12/2026" -> "2026-12-03"; returns null if it can't be parsed
+    private static String toIsoDate(String ddMMyyyy) {
+        if (ddMMyyyy == null) return null;
+        try {
+            java.text.SimpleDateFormat in = new java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US);
+            in.setLenient(false);
+            return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(in.parse(ddMMyyyy.trim()));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // "2026-12-03" -> "Thursday", matching the weekday keys used for the timetable
+    private static String dayNameFor(String isoDate) {
+        try {
+            java.util.Date date = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(isoDate);
+            return new java.text.SimpleDateFormat("EEEE", java.util.Locale.US).format(date);
+        } catch (Exception e) {
+            return "";
         }
     }
 
