@@ -85,16 +85,31 @@ public class MainActivity extends AppCompatActivity {
         // Fetch attendance immediately in background
         fetchAttendanceInBackground();
 
+        // Credit units decide the estimated exam length, so fetch them with the session.
+        new CreditFetcher(cookieManager).fetch(new CreditFetcher.FetchCallback() {
+            @Override
+            public void onSuccess(java.util.Map<String, Double> creditsByCode) {
+                CreditStorage.save(MainActivity.this, creditsByCode);
+                runOnUiThread(() -> {
+                    showCachedWeek();
+                    updateWidgets();
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                android.util.Log.e("MainActivity", "Credit fetch FAILED: " + error);
+            }
+        });
+
         // Preload exams so the Exam screen opens with current cached data.
         examFetcher.fetch(new ExamFetcher.FetchCallback() {
             @Override
             public void onSuccess(List<ExamData> exams) {
                 ExamStorage.save(MainActivity.this, ExamStorage.merge(ExamStorage.load(MainActivity.this), exams));
                 runOnUiThread(() -> {
-                    if (currentClasses != null) {
-                        processTimetable(currentClasses);
-                        pagerAdapter.setTimetableData(timetableByDay);
-                    }
+                    showCachedWeek();
+                    updateWidgets();
                 });
             }
 
@@ -207,6 +222,7 @@ public class MainActivity extends AppCompatActivity {
             weekOffset--;
             displayedWeekStart.add(Calendar.WEEK_OF_YEAR, -1);
             updateWeekRangeText();
+            showCachedWeek();
             fetchTimetableForWeek();
         });
 
@@ -214,6 +230,7 @@ public class MainActivity extends AppCompatActivity {
             weekOffset++;
             displayedWeekStart.add(Calendar.WEEK_OF_YEAR, 1);
             updateWeekRangeText();
+            showCachedWeek();
             fetchTimetableForWeek();
         });
     }
@@ -241,6 +258,14 @@ public class MainActivity extends AppCompatActivity {
                 tab.setText(getTabTitle(i));
             }
         }
+    }
+
+    // Rebuilds the day lists for the week on screen from the stored timetable and saved exams.
+    // Runs on every week change so the previous week's entries never stay on screen.
+    private void showCachedWeek() {
+        List<TimetableClass> stored = TimetableStorage.loadTimetable(this);
+        processTimetable(stored != null ? stored : new java.util.ArrayList<>());
+        pagerAdapter.setTimetableData(timetableByDay);
     }
 
     private void fetchTimetableForWeek() {
@@ -430,7 +455,8 @@ public class MainActivity extends AppCompatActivity {
                 continue;
             }
             TimetableClass examClass = new TimetableClass(
-                    exam.getExamTime(), exam.getCourseCode(), exam.getCourseTitle(), "",
+                    ExamDuration.timeRange(this, exam.getExamTime(), exam.getCourseCode()),
+                    exam.getCourseCode(), exam.getCourseTitle(), "",
                     exam.getRoom(), dayName, "#1E40AF", isoDate);
             examClass.setExam(true);
             dayClasses.add(examClass);
@@ -438,7 +464,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // "03/12/2026" -> "2026-12-03"; returns null if it can't be parsed
-    private static String toIsoDate(String ddMMyyyy) {
+    static String toIsoDate(String ddMMyyyy) {
         if (ddMMyyyy == null) return null;
         try {
             java.text.SimpleDateFormat in = new java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US);

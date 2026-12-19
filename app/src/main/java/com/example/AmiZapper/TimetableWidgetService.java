@@ -305,6 +305,21 @@ class TimetableRemoteViewsFactory implements RemoteViewsService.RemoteViewsFacto
                 List<TimetableClass> allClasses = TimetableStorage.loadTimetable(context);
                 Log.d(TAG, "Loaded " + allClasses.size() + " total classes from storage");
 
+                // Exams for this exact date go at the top of the day (matched by full date, never by weekday name)
+                if (dateString != null && !dateString.isEmpty()) {
+                    for (ExamData exam : ExamStorage.load(context)) {
+                        if (dateString.equals(MainActivity.toIsoDate(exam.getExamDate()))) {
+                            TimetableClass examClass = new TimetableClass(
+                                    ExamDuration.timeRange(context, exam.getExamTime(), exam.getCourseCode()),
+                                    exam.getCourseCode(),
+                                    "EXAM: " + exam.getCourseTitle(), "", exam.getRoom(),
+                                    dayOfWeek, "#1E40AF", dateString);
+                            examClass.setExam(true);
+                            items.add(examClass);
+                        }
+                    }
+                }
+
                 List<TimetableClass> dayClasses = new ArrayList<>();
 
                 // First try to filter by actual date (most accurate)
